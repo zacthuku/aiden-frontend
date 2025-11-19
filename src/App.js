@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Resizable } from "re-resizable";
+import FileExplorer from "./FileExplorer";
 import DatabaseViewer from "./DatabaseViewer";
 import {
   PaperAirplaneIcon,
@@ -7,20 +8,12 @@ import {
   CodeBracketIcon,
   BellIcon,
   UserCircleIcon,
-  DocumentIcon,
 } from "@heroicons/react/24/solid";
 
 export default function SplitScreen() {
   const [leftWidth, setLeftWidth] = useState("33%");
   const [message, setMessage] = useState("");
 
-  // Database + Terminal States
-  const [db, setDb] = useState(null);
-  const [virtualDb, setVirtualDb] = useState("{}");
-  const [terminalInput, setTerminalInput] = useState("");
-  const [terminalOutput, setTerminalOutput] = useState("");
-
-  // Generic approved files
   const [approvedFiles] = useState([
     "App.jsx",
     "index.js",
@@ -34,44 +27,32 @@ export default function SplitScreen() {
 
   const [selectedFile, setSelectedFile] = useState("App.jsx");
 
-  // ---------------- DATABASE FUNCTIONS ---------------- //
+  const [compileStatus, setCompileStatus] = useState({
+    frontend: "Compiling",
+    backend: "Compiling",
+    database: "Compiling",
+  });
 
-  const fetchDatabase = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/database");
-      const data = await res.json();
-      setDb(data);
-      setTerminalOutput((prev) => prev + "\nLoaded database.");
-    } catch (err) {
-      setTerminalOutput((prev) => prev + "\nError fetching database.");
-    }
-  };
+  // Auto simulate compiling
+  useEffect(() => {
+    const dbFiles = approvedFiles.filter((f) =>
+      f.endsWith(".sql") || f.toLowerCase().includes("database")
+    );
+    if (dbFiles.length > 0) setSelectedFile(dbFiles[0]);
 
-  const saveVirtualDb = () => {
-    try {
-      const parsed = JSON.parse(virtualDb);
-      setDb(parsed);
-      setTerminalOutput((prev) => prev + "\nVirtual DB updated successfully.");
-    } catch {
-      setTerminalOutput((prev) => prev + "\nInvalid JSON.");
-    }
-  };
+    setTimeout(() => {
+      setCompileStatus({ frontend: "Compiled", backend: "Compiled", database: "Compiled" });
+    }, 2000);
+  }, []);
 
-  const handleTerminalEnter = (e) => {
-    if (e.key === "Enter") {
-      setTerminalOutput((prev) => prev + "\n> " + terminalInput);
-      setTerminalInput("");
-    }
-  };
+  const isDatabaseFile = (fileName) =>
+    fileName.endsWith(".sql") || fileName.toLowerCase().includes("database");
 
   const handleSend = () => {
     if (message.trim() === "") return;
     console.log("Send message:", message);
     setMessage("");
   };
-  const isDatabaseFile = (fileName) => {
-  return fileName.endsWith(".sql") || fileName.toLowerCase().includes("database");
-};
 
   return (
     <div className="flex h-screen w-screen overflow-hidden">
@@ -154,70 +135,29 @@ export default function SplitScreen() {
         {/* SUB HEADER */}
         <div className="w-full bg-white border-b px-4 py-2 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-sm flex-wrap whitespace-nowrap">
-            <span className="px-3 py-1 bg-gray-200 rounded">Frontend — Compiling</span>
-            <span className="px-3 py-1 bg-gray-200 rounded">Backend — Compiled</span>
-            <span className="px-3 py-1 bg-gray-200 rounded">Database — Compiled</span>
+            <span className="px-3 py-1 bg-gray-200 rounded">
+              Frontend — {compileStatus.frontend}
+            </span>
+            <span className="px-3 py-1 bg-gray-200 rounded">
+              Backend — {compileStatus.backend}
+            </span>
+            <span className="px-3 py-1 bg-gray-200 rounded">
+              Database — {compileStatus.database}
+            </span>
           </div>
-
-          <div className="flex-1"></div>
-
-          <div className="flex items-center gap-4 text-gray-600 shrink-0">
-            <PlayIcon className="w-6 h-6 hover:text-blue-600" />
-            <CodeBracketIcon className="w-6 h-6 hover:text-blue-600" />
-            <div className="relative hover:text-blue-600">
-              <BellIcon className="w-6 h-6" />
-              <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
-            </div>
-            <UserCircleIcon className="w-7 h-7 hover:text-blue-600" />
-          </div>
-
-          <button className="bg-blue-600 text-white px-4 py-1 rounded whitespace-nowrap shrink-0">
-            Publish
-          </button>
         </div>
 
-        {/* RIGHT CONTENT SPLIT 1:3 */}
+        {/* RIGHT CONTENT SPLIT */}
         <div className="flex-1 flex overflow-hidden p-4">
 
-          {/* LEFT FILE EXPLORER */}
-          <div className="flex-[1] bg-white border-r p-4 overflow-auto">
-            <h2 className="font-semibold text-gray-700 mb-3">Project Files</h2>
+          {/* FILE EXPLORER */}
+          <FileExplorer
+            files={approvedFiles}
+            selectedFile={selectedFile}
+            onSelectFile={setSelectedFile}
+          />
 
-            {approvedFiles.map((file) => {
-              let Icon = DocumentIcon;
-
-              if (
-                file.endsWith(".js") ||
-                file.endsWith(".jsx") ||
-                file.endsWith(".ts") ||
-                file.endsWith(".tsx") ||
-                file.endsWith(".py") ||
-                file.endsWith(".html") ||
-                file.endsWith(".css") ||
-                file.endsWith(".sql")
-              ) {
-                Icon = CodeBracketIcon;
-              }
-
-              return (
-                <div
-                  key={file}
-                  onClick={() => setSelectedFile(file)}
-                  className={`flex items-center gap-2 p-2 rounded cursor-pointer text-sm mb-1
-                    ${
-                      selectedFile === file
-                        ? "bg-blue-100 text-blue-700 font-semibold"
-                        : "hover:bg-gray-200"
-                    }`}
-                >
-                  <Icon className="w-4 h-4 text-gray-500" />
-                  {file}
-                </div>
-              );
-            })}
-          </div>
-
-           {/* RIGHT MAIN OUTPUT */}
+          {/* MAIN CONTENT */}
           <div className="flex-[3] bg-gray-50 p-4 overflow-auto">
             {isDatabaseFile(selectedFile) ? (
               <DatabaseViewer />
